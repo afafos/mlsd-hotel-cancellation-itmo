@@ -1,0 +1,9 @@
+model,window,hotel,snapshots,positive_rate,average_precision,roc_auc
+B2: логистическая регрессия,train,City Hotel,359890,0.09577371,0.37915537,0.76695653
+B2: логистическая регрессия,train,Resort Hotel,203146,0.04723204,0.31280881,0.78984301
+B2: логистическая регрессия,tune,City Hotel,22158,0.07256973,0.11680228,0.62174568
+B2: логистическая регрессия,tune,Resort Hotel,13386,0.06798147,0.14609264,0.68879087
+CatBoost,train,City Hotel,359890,0.09577371,0.47738076,0.79547189
+CatBoost,train,Resort Hotel,203146,0.04723204,0.37939775,0.79339028
+CatBoost,tune,City Hotel,22158,0.07256973,0.20179557,0.62334482
+CatBoost,tune,Resort Hotel,13386,0.06798147,0.14003326,0.66095779

@@ -7,7 +7,7 @@ labels cannot enter any table here. Ties are resolved in expectation, never by r
 
 import argparse
 import json
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from pathlib import Path
 
 import matplotlib
@@ -55,7 +55,11 @@ def candidates(df: pd.DataFrame, end: pd.Timestamp) -> pd.DataFrame:
     if end >= TEST_START:
         msg = f"Baselines must not build snapshots in the test period: {end:%Y-%m-%d}"
         raise ValueError(msg)
-    snaps = build_snapshots(df, MAIN_HORIZON, end=end)
+    return with_rule_attributes(df, build_snapshots(df, MAIN_HORIZON, end=end))
+
+
+def with_rule_attributes(df: pd.DataFrame, snaps: pd.DataFrame) -> pd.DataFrame:
+    """Join the attributes of B1, the label date and the exact-repeat flag to snapshots."""
     rows = df.loc[snaps["booking_idx"]]
     duplicate = df.drop(columns=DERIVED_COLUMNS).duplicated()
     return snaps.assign(
@@ -128,7 +132,11 @@ def scored(train: pd.DataFrame, evaluation: pd.DataFrame, alpha: float) -> pd.Da
     return result
 
 
-def evaluate(frame: pd.DataFrame, models: Sequence[str]) -> list[dict[str, float | str]]:
+def evaluate(
+    frame: pd.DataFrame, models: Sequence[str], probabilities: Collection[str] = ()
+) -> list[dict[str, float | str]]:
+    """Ranking metrics per hotel; Brier only for columns that hold probabilities."""
+    probabilistic_models = {CONSTANT, *B1_VARIANTS, *probabilities}
     rows: list[dict[str, float | str]] = []
     for hotel in HOTELS:
         part = frame[frame["hotel"].eq(hotel)]
@@ -141,7 +149,7 @@ def evaluate(frame: pd.DataFrame, models: Sequence[str]) -> list[dict[str, float
             row["bookings"] = part["booking_idx"].nunique()
             row["average_precision"] = average_precision(values, labels)
             row["roc_auc"] = roc_auc(pd.Series(values), pd.Series(labels))
-            probabilistic = model == CONSTANT or model in B1_VARIANTS
+            probabilistic = model in probabilistic_models
             row["brier"] = float(np.mean((values - labels) ** 2)) if probabilistic else np.nan
             row["mean_prediction"] = float(values.mean()) if probabilistic else np.nan
             rows.append(row)

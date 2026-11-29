@@ -43,6 +43,18 @@ def expected_top_k_hits(score: FloatArray, label: FloatArray, k: int) -> float:
     return float(label[above].sum() + free_slots * label[tied].mean())
 
 
+def top_k_weights(score: FloatArray, k: int) -> FloatArray:
+    """Probability of each candidate to enter the top k under random tie-breaking."""
+    if len(score) <= k:
+        return np.ones(len(score))
+    threshold = float(np.partition(score, len(score) - k)[len(score) - k])
+    above = score > threshold
+    tied = score == threshold
+    weights: FloatArray = above.astype(np.float64)
+    weights[tied] = (k - int(above.sum())) / int(tied.sum())
+    return weights
+
+
 def daily_top_k(frame: pd.DataFrame, score: str, ks: Sequence[int]) -> pd.DataFrame:
     """Candidates, positives and expected top-k hits for every (hotel, snapshot day)."""
     rows = []
@@ -95,3 +107,98 @@ def summarize_top_k(daily: pd.DataFrame, ks: Sequence[int]) -> dict[str, float]:
             f"ceiling_lift_at_{k}": ceiling / base_rate,
         }
     return result
+
+
+def paired_block_bootstrap(
+    frame: pd.DataFrame,
+    model: str,
+    reference: str,
+    k: int,
+    block_days: int,
+    samples: int,
+    seed: int,
+) -> dict[str, float]:
+    """Percentile 95% intervals of Lift@K and of the gains of ``model`` over ``reference``.
+
+    ``frame`` holds one hotel. Days are resampled in circular blocks of ``block_days`` and the
+    same days serve both scores: a booking stays in the lists for up to 14 days, so neighbouring
+    days are dependent. AP is recomputed on the snapshots of the resampled days.
+    """
+    ordered = frame.sort_values("snapshot_date", kind="mergesort")
+    _, starts = np.unique(ordered["snapshot_date"].to_numpy(), return_index=True)
+    bounds = np.r_[starts, len(ordered)]
+    days = [np.arange(bounds[i], bounds[i + 1]) for i in range(len(starts))]
+    label = ordered["label"].to_numpy(dtype=np.float64)
+    scores = {name: ordered[name].to_numpy(dtype=np.float64) for name in (model, reference)}
+    precision = {
+        name: np.array([expected_top_k_hits(values[d], label[d], k) / min(k, len(d)) for d in days])
+        for name, values in scores.items()
+    }
+    rate = np.array([label[d].mean() for d in days])
+    rng = np.random.default_rng(seed)
+    n_days, n_blocks = len(days), -(-len(days) // block_days)
+    draws = []
+    for _ in range(samples):
+        first = rng.integers(0, n_days, n_blocks)
+        picked = ((first[:, None] + np.arange(block_days)) % n_days).ravel()[:n_days]
+        rows = np.concatenate([days[i] for i in picked])
+        model_precision = precision[model][picked].mean()
+        draws.append(
+            (
+                model_precision / rate[picked].mean(),
+                model_precision - precision[reference][picked].mean(),
+                average_precision(scores[model][rows], label[rows])
+                - average_precision(scores[reference][rows], label[rows]),
+            )
+        )
+    low, high = np.percentile(np.array(draws), [2.5, 97.5], axis=0)
+    names = (f"lift_at_{k}", f"precision_gain_at_{k}", "average_precision_gain")
+    result = {}
+    for name, lo, hi in zip(names, low, high, strict=True):
+        result[f"{name}_low"], result[f"{name}_high"] = float(lo), float(hi)
+    return result
+
+
+def paired_mean_gain(
+    frame: pd.DataFrame,
+    model: str,
+    reference: str,
+    k: int,
+    block_days: int,
+    samples: int,
+    seed: int,
+) -> dict[str, float]:
+    """Gain in daily Precision@K averaged over hotels, with its block-bootstrap standard error.
+
+    This is the model-choice metric of section 2.3: the mean over hotels of macro Precision@K.
+    Days are resampled in circular blocks, the same days for both hotels and both scores.
+    """
+    days = np.sort(frame["snapshot_date"].unique())
+    position = {day: i for i, day in enumerate(days)}
+    hotels = sorted(frame["hotel"].unique())
+    gains = np.full((len(days), len(hotels)), np.nan)
+    for column, hotel in enumerate(hotels):
+        part = frame[frame["hotel"].eq(hotel)]
+        daily = {
+            name: daily_top_k(part, name, (k,)).set_index("snapshot_date")
+            for name in (model, reference)
+        }
+        budget = np.minimum(float(k), daily[model]["candidates"].to_numpy(dtype=np.float64))
+        gain = (daily[model][f"hits_{k}"] - daily[reference][f"hits_{k}"]).to_numpy() / budget
+        for day, value in zip(daily[model].index, gain, strict=True):
+            gains[position[day], column] = value
+    point = float(np.mean(np.nanmean(gains, axis=0)))
+    rng = np.random.default_rng(seed)
+    n_days, n_blocks = len(days), -(-len(days) // block_days)
+    draws = np.empty(samples)
+    for i in range(samples):
+        first = rng.integers(0, n_days, n_blocks)
+        picked = ((first[:, None] + np.arange(block_days)) % n_days).ravel()[:n_days]
+        draws[i] = np.mean(np.nanmean(gains[picked], axis=0))
+    low, high = np.percentile(draws, [2.5, 97.5])
+    return {
+        "gain": point,
+        "standard_error": float(draws.std(ddof=1)),
+        "gain_low": float(low),
+        "gain_high": float(high),
+    }
