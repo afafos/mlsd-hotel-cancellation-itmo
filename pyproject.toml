@@ -8,17 +8,22 @@ authors = [{ name = "afafos" }]
 dependencies = [
     "catboost>=1.2.8",
     "certifi>=2024.2.2",
+    "fastapi>=0.115",
     "matplotlib>=3.9",
     "numpy>=2.0",
     "pandas>=2.2",
     "scikit-learn>=1.6",
+    "uvicorn[standard]>=0.34",
 ]
 
 [dependency-groups]
 dev = [
+    "httpx>=0.28",
+    "httpx2>=2.16",
     "mypy>=2.4",
     "pandas-stubs>=2.2",
     "pre-commit>=4.0",
+    "psutil>=7.0",
     "ruff>=0.17",
 ]
 

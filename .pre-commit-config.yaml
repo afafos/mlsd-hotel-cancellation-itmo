@@ -28,4 +28,11 @@ repos:
     rev: v2.4.0
     hooks:
       - id: mypy
-        additional_dependencies: [numpy==2.5.4, pandas-stubs==3.0.5.260914]
+        additional_dependencies:
+          - numpy==2.5.4
+          - pandas-stubs==3.0.5.260914
+          - fastapi==0.165.0
+          - starlette==1.10.0
+          - pydantic==2.14.4
+          - httpx==0.28.1
+          - httpx2==2.16.2
