@@ -1,0 +1,69 @@
+{
+  "machine": {
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "cpu": "Apple M4 Max",
+    "logical_cpus": 14,
+    "memory_gb": 38.7,
+    "docker_vm": {
+      "cpus": 14,
+      "memory_gb": 8.2
+    },
+    "docker_version": "27.4.0"
+  },
+  "bundle": "bundles/catboost-v1",
+  "image": "hotel-cancellation:catboost-v1",
+  "docker_limits": {
+    "cpus": 2,
+    "memory": "4g",
+    "workers": 2
+  },
+  "payload": {
+    "as_of": "2017-06-01",
+    "bookings": 1391,
+    "request_mb": 0.706
+  },
+  "step_seconds": 30.0,
+  "warmup_seconds": 3.0,
+  "arrivals": "Poisson, seed 42 + rate",
+  "slo": {
+    "p95_ms": 1000.0,
+    "errors": 0
+  },
+  "max_rate_meeting_slo": {
+    "docker: 2 CPU, 2 воркера": 19.44,
+    "локально: 1 воркер": 23.48,
+    "локально: 2 воркера": 38.96,
+    "локально: 4 воркера": 79.93
+  },
+  "soak": {
+    "rate": 10.0,
+    "seconds": 300.0,
+    "requests": 2880,
+    "offered_rps": 9.696969696969697,
+    "achieved_rps": 9.7003367003367,
+    "errors": 0,
+    "error_rate": 0.0,
+    "mismatches": 0,
+    "timeouts": 0,
+    "p50_ms": 84.65285849524662,
+    "p90_ms": 138.61174706835297,
+    "p95_ms": 157.66902489704069,
+    "p99_ms": 215.4867203522008,
+    "max_ms": 311.16818205919117,
+    "server_p50_ms": 77.8,
+    "send_lag_p99_ms": 4.6633184037636966,
+    "memory_mb_first_minute": 456.269824,
+    "memory_mb_last_minute": 486.305792
+  },
+  "quick": false,
+  "versions": {
+    "fastapi": "0.165.0",
+    "uvicorn": "0.54.0",
+    "pydantic": "2.14.4",
+    "httpx": "0.28.1",
+    "catboost": "1.2.10",
+    "pandas": "3.0.6",
+    "python": "3.12.8"
+  },
+  "total_seconds": 1615
+}
