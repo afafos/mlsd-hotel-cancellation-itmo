@@ -1,0 +1,13 @@
+{
+  "commit": "7447ec4750a67b144d0eac90c158089fd73835b2",
+  "model": "CatBoost",
+  "test_snapshots": [
+    "2017-05-01",
+    "2017-08-17"
+  ],
+  "criteria_passed": true,
+  "predictions_finite_in_0_1": true,
+  "snapshots": 146921,
+  "bookings": 13161,
+  "model_fingerprint": "95ae0a0d22cbdfd4c1f2b2017e679b10c4e03160cbb01a3d905b2ae6fabed055"
+}

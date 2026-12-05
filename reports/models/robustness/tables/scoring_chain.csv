@@ -1,0 +1,2 @@
+candidates,days,first_day,last_day,threads,chain_seconds,features_seconds,model_and_calibration_seconds,read_public_csv_seconds,public_csv_bookings
+11177,9,2017-03-01,2017-03-09,1,0.13230708,0.11677825,0.01348646,0.17923283,119390
