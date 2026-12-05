@@ -1,0 +1,91 @@
+{
+  "source_sha256": "7c2ae42a7353905ea136e5c2287f17c92c5435826598bfbb8491c6f0c7b1fc06",
+  "code_sha256": "313e0a6ac50f33c56a4a0e5d1026365fc6fd9615211a696d4ddd8c23585d147b",
+  "frozen_manifest_code_sha256": "f018cb730c5e564294f657644d22f3c3344f3a1ff0abb92caed6f1d51fd45242",
+  "frozen_model_reproduced": true,
+  "reproduction_of_committed_tables": {
+    "seed_sensitivity_max_abs_gap": 4.910533091262437e-09,
+    "model_choice_gain_and_se_max_abs_gap": 4.856642747685935e-09,
+    "backtest_lift_max_abs_gap": 4.229639749553371e-09,
+    "pilot_replay_hit_rate_max_abs_gap": 3.988951641220595e-09
+  },
+  "seeds": [
+    42,
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "catboost": {
+    "depth": 6,
+    "learning_rate": 0.1,
+    "l2_leaf_reg": 1.0
+  },
+  "catboost_iterations": 51,
+  "b1_alpha": 100.0,
+  "b2_c": 0.1,
+  "periods": {
+    "2016-03-01": [
+      "2016-03-01",
+      "2016-04-14"
+    ],
+    "2016-05-01": [
+      "2016-05-01",
+      "2016-06-14"
+    ],
+    "2016-07-01": [
+      "2016-07-01",
+      "2016-08-14"
+    ],
+    "2016-09-01": [
+      "2016-09-01",
+      "2016-10-15"
+    ],
+    "2016-11-01": [
+      "2016-11-01",
+      "2016-12-15"
+    ],
+    "tune": [
+      "2017-01-01",
+      "2017-02-14"
+    ],
+    "calibration": [
+      "2017-03-01",
+      "2017-04-16"
+    ]
+  },
+  "pilot": {
+    "weeks": [
+      2,
+      4,
+      6,
+      8
+    ],
+    "holdout_shares": [
+      0.2,
+      0.3,
+      0.4,
+      0.5
+    ],
+    "contact_effects": [
+      0.0,
+      0.25,
+      0.5,
+      0.75
+    ],
+    "draws": 20000,
+    "alpha": 0.05,
+    "target_ratio": 2.0,
+    "power_target": 0.8
+  },
+  "block_days": 14,
+  "development_snapshots": 689912,
+  "last_snapshot_day": "2017-04-16",
+  "test_period_scored": false,
+  "machine": {
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "cpu_count": 14
+  },
+  "total_seconds": 276.1147758329753
+}
