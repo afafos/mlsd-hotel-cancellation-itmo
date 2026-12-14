@@ -1,0 +1,9 @@
+# The image needs only the locked dependencies, the package and the released bundle.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+!bundles/
+**/__pycache__
+**/.DS_Store

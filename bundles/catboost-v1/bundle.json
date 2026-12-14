@@ -1,0 +1,223 @@
+{
+  "format_version": 1,
+  "version": "catboost-v1",
+  "model": "CatBoost",
+  "frozen_commit": "7447ec4750a67b144d0eac90c158089fd73835b2",
+  "source_sha256": "7c2ae42a7353905ea136e5c2287f17c92c5435826598bfbb8491c6f0c7b1fc06",
+  "prediction_fingerprint": "95ae0a0d22cbdfd4c1f2b2017e679b10c4e03160cbb01a3d905b2ae6fabed055",
+  "features": [
+    "hotel",
+    "market_segment",
+    "distribution_channel",
+    "customer_type",
+    "reserved_room_type",
+    "meal",
+    "agent",
+    "company",
+    "deposit_type",
+    "adults",
+    "children",
+    "babies",
+    "stays_in_weekend_nights",
+    "stays_in_week_nights",
+    "is_repeated_guest",
+    "previous_bookings_not_canceled",
+    "previous_cancellations",
+    "adr",
+    "lead_time",
+    "days_to_arrival",
+    "days_since_booking",
+    "arrival_month",
+    "arrival_weekday",
+    "snapshot_weekday"
+  ],
+  "categorical": [
+    "hotel",
+    "market_segment",
+    "distribution_channel",
+    "customer_type",
+    "reserved_room_type",
+    "meal",
+    "agent",
+    "company",
+    "deposit_type"
+  ],
+  "params": {
+    "depth": 6,
+    "learning_rate": 0.1,
+    "l2_leaf_reg": 1.0,
+    "trees": 51,
+    "seed": 42
+  },
+  "windows": {
+    "train": {
+      "last_snapshot": "2016-12-17",
+      "outcomes_known_before": "2017-01-01"
+    },
+    "tune": [
+      "2017-01-01",
+      "2017-02-14"
+    ],
+    "calibration": {
+      "snapshots": [
+        "2017-03-01",
+        "2017-04-16"
+      ],
+      "outcomes_known_before": "2017-05-01"
+    }
+  },
+  "policy": {
+    "horizon_days": 14,
+    "k": 20,
+    "risk_groups": {
+      "high": 0.14,
+      "medium": 0.048
+    }
+  },
+  "quality": {
+    "valid_calibration": {
+      "City Hotel": {
+        "lift_at_20": 5.729623,
+        "lift_at_20_low": 4.25458,
+        "lift_at_20_high": 7.55495,
+        "precision_at_20": 0.335567,
+        "precision_at_20_b1t": 0.163356,
+        "average_precision": 0.218583,
+        "average_precision_b1t": 0.102428,
+        "brier_calibrated": 0.050766,
+        "brier_b1t_recalibrated": 0.054107
+      },
+      "Resort Hotel": {
+        "lift_at_20": 5.151297,
+        "lift_at_20_low": 2.950241,
+        "lift_at_20_high": 7.659247,
+        "precision_at_20": 0.23617,
+        "precision_at_20_b1t": 0.086268,
+        "average_precision": 0.26495,
+        "average_precision_b1t": 0.090554,
+        "brier_calibrated": 0.03747,
+        "brier_b1t_recalibrated": 0.043293
+      }
+    },
+    "test": {
+      "City Hotel": {
+        "lift_at_20": 7.234984,
+        "lift_at_20_low": 5.508336,
+        "lift_at_20_high": 9.458344,
+        "precision_at_20": 0.34656,
+        "precision_at_20_b1t": 0.169407,
+        "average_precision": 0.222274,
+        "average_precision_b1t": 0.094498,
+        "brier_calibrated": 0.041208,
+        "brier_b1t_recalibrated": 0.044979
+      },
+      "Resort Hotel": {
+        "lift_at_20": 4.041375,
+        "lift_at_20_low": 3.527958,
+        "lift_at_20_high": 4.616054,
+        "precision_at_20": 0.176147,
+        "precision_at_20_b1t": 0.141672,
+        "average_precision": 0.129322,
+        "average_precision_b1t": 0.100365,
+        "brier_calibrated": 0.041038,
+        "brier_b1t_recalibrated": 0.041333
+      }
+    }
+  },
+  "training_versions": {
+    "python": "3.12.8",
+    "catboost": "1.2.10",
+    "scikit-learn": "1.9.1",
+    "pandas": "3.0.6",
+    "numpy": "2.5.4",
+    "matplotlib": "3.11.2"
+  },
+  "files": {
+    "catboost.cbm": "1bfe5b50aaeb2e5e314e90808a05a93f3e42314da8678030e73486720842887f",
+    "preprocessor.json": "0d19bc23c94d9abe8eb906d1e6cec80e3bee5537427c79f1c04f92beecf5d6f2",
+    "calibrator.json": "7ec09d0fd6fddd7536cf164fd96d954da3635daeafe4af4ff5b479b69d93aa9e"
+  },
+  "release_check": {
+    "days": 47,
+    "window_snapshots": 59441,
+    "served_candidates": 60268,
+    "missing_snapshots": 0,
+    "fingerprint": "95ae0a0d22cbdfd4c1f2b2017e679b10c4e03160cbb01a3d905b2ae6fabed055",
+    "risk_groups": {
+      "tune": {
+        "City Hotel": {
+          "high": {
+            "per_day": 56.5,
+            "loss_rate": 0.1778,
+            "mean_probability": 0.2089
+          },
+          "low": {
+            "per_day": 224.1,
+            "loss_rate": 0.0521,
+            "mean_probability": 0.0281
+          },
+          "medium": {
+            "per_day": 211.8,
+            "loss_rate": 0.0662,
+            "mean_probability": 0.0829
+          }
+        },
+        "Resort Hotel": {
+          "high": {
+            "per_day": 6.0,
+            "loss_rate": 0.1418,
+            "mean_probability": 0.2098
+          },
+          "low": {
+            "per_day": 155.6,
+            "loss_rate": 0.0387,
+            "mean_probability": 0.0294
+          },
+          "medium": {
+            "per_day": 135.9,
+            "loss_rate": 0.0983,
+            "mean_probability": 0.0778
+          }
+        }
+      },
+      "calibration": {
+        "City Hotel": {
+          "high": {
+            "per_day": 43.3,
+            "loss_rate": 0.2609,
+            "mean_probability": 0.2311
+          },
+          "low": {
+            "per_day": 456.2,
+            "loss_rate": 0.025,
+            "mean_probability": 0.0264
+          },
+          "medium": {
+            "per_day": 355.4,
+            "loss_rate": 0.0771,
+            "mean_probability": 0.0789
+          }
+        },
+        "Resort Hotel": {
+          "high": {
+            "per_day": 7.6,
+            "loss_rate": 0.4538,
+            "mean_probability": 0.4711
+          },
+          "low": {
+            "per_day": 298.0,
+            "loss_rate": 0.0276,
+            "mean_probability": 0.026
+          },
+          "medium": {
+            "per_day": 104.2,
+            "loss_rate": 0.0702,
+            "mean_probability": 0.0736
+          }
+        }
+      }
+    },
+    "compared_probabilities": 59441,
+    "max_abs_probability_difference": 1.1102230246251565e-16
+  }
+}
