@@ -4,11 +4,14 @@ and the REST API. Synthetic bookings only; the committed bundle is checked witho
 
 import io
 import json
+import sys
 import tempfile
 import unittest
-from datetime import date
+from contextlib import redirect_stdout
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, ClassVar
+from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
@@ -30,6 +33,9 @@ from hotel_cancellation.features import FEATURE_SETS, add_features
 from hotel_cancellation.models import CatBoostModel, PlattCalibrator, logit, sigmoid
 from hotel_cancellation.scoring import (
     INPUT_FIELDS,
+    MAX_BOOKINGS,
+    MAX_NIGHTS,
+    STALE_EXPORT_DAYS,
     InputError,
     ListParams,
     ScoredLists,
@@ -38,8 +44,10 @@ from hotel_cancellation.scoring import (
     ignored_fields,
     list_table,
     read_export,
+    score_table,
     validate_records,
 )
+from hotel_cancellation.scoring import main as score_cli
 from hotel_cancellation.snapshots import build_snapshots
 from hotel_cancellation.train import CATBOOST, OUTPUT_DIR
 
@@ -103,6 +111,11 @@ def export_records(df: pd.DataFrame, day: pd.Timestamp) -> list[dict[str, Any]]:
 def serve(scorer: Scorer, records: list[dict[str, Any]], **params: Any) -> ScoredLists:
     bookings = validate_records(records)
     return scorer.score(bookings_frame(bookings), ListParams(**params))
+
+
+def run_cli(*args: str) -> None:
+    with patch.object(sys, "argv", ["scoring", *args]), redirect_stdout(io.StringIO()):
+        score_cli()
 
 
 class SyntheticBundleCase(unittest.TestCase):
@@ -247,6 +260,10 @@ class ContractTests(SyntheticBundleCase):
             row | {"booking_date": "2017-01-01", "arrival_date": "2016-12-31"},
             row | {"adults": -1},
             row | {"is_repeated_guest": 2},
+            row | {"adults": 10**20},
+            row | {"agent": 10**400},
+            row | {"stays_in_week_nights": MAX_NIGHTS + 1},
+            row | {"adr": 1e300},
         ):
             with self.assertRaises(ValidationError):
                 validate_records([broken])
@@ -258,6 +275,38 @@ class ContractTests(SyntheticBundleCase):
         ):
             with self.assertRaises(InputError):
                 serve(scorer, records, as_of=DAYS[1].date(), **params)
+
+    def test_export_must_be_the_morning_export_of_as_of(self) -> None:
+        created = date(2016, 5, 1)
+        row = export_records(self.df, DAYS[1])[0] | {
+            "booking_date": f"{created}",
+            "arrival_date": "2016-05-20",
+        }
+        scorer = Scorer(self.bundle)
+        for as_of in (created, created + timedelta(days=STALE_EXPORT_DAYS)):
+            serve(scorer, [row], as_of=as_of)
+        for as_of, message in (
+            (created - timedelta(days=1), "created after as_of"),
+            (created + timedelta(days=STALE_EXPORT_DAYS + 1), "stale"),
+        ):
+            with self.assertRaisesRegex(InputError, message):
+                serve(scorer, [row], as_of=as_of)
+
+    def test_csv_files_escape_cells_that_start_a_formula(self) -> None:
+        row = export_records(self.df, DAYS[1])[0] | {
+            "booking_date": "2016-04-28",
+            "arrival_date": "2016-05-05",
+        }
+        ids = ["=1+1", "+1", "-1", "@SUM(A1)", "B-7"]
+        result = serve(
+            Scorer(self.bundle),
+            [row | {"booking_id": booking_id} for booking_id in ids],
+            as_of=date(2016, 5, 1),
+        )
+        self.assertEqual(sorted(result.listed["booking_id"]), sorted(ids))
+        escaped = ["'+1", "'-1", "'=1+1", "'@SUM(A1)", "B-7"]
+        self.assertEqual(sorted(list_table(result)["booking_id"]), escaped)
+        self.assertEqual(sorted(score_table(result)["booking_id"]), escaped)
 
     def test_csv_export_round_trip(self) -> None:
         export = morning_export(self.df, DAYS[1])
@@ -362,6 +411,54 @@ class ApiTests(SyntheticBundleCase):
                 "/v1/lists/csv", params={"as_of": f"{DAYS[1]:%Y-%m-%d}"}, content=content
             )
         self.assertEqual(too_large.status_code, 413)
+
+    def test_huge_values_stale_and_oversized_exports_get_422(self) -> None:
+        export = morning_export(self.df, DAYS[1])
+        payload = request_payload(export, f"{DAYS[1]:%Y-%m-%d}")
+        huge = payload | {"bookings": [payload["bookings"][0] | {"agent": 10**400}]}
+        stale = payload | {"as_of": f"{DAYS[1] + pd.Timedelta(days=365):%Y-%m-%d}"}
+        header, first_row = export.head(1).to_csv(index=False).splitlines(keepends=True)
+        with self.client() as client:
+            responses = {
+                "huge": client.post("/v1/lists", json=huge),
+                "stale": client.post("/v1/lists", json=stale),
+                "oversized": client.post(
+                    "/v1/lists/csv",
+                    params={"as_of": f"{DAYS[1]:%Y-%m-%d}"},
+                    content=(header + first_row * (MAX_BOOKINGS + 1)).encode(),
+                    headers={"content-type": "text/csv"},
+                ),
+            }
+        for name, response in responses.items():
+            self.assertEqual(response.status_code, 422, name)
+        self.assertEqual(responses["huge"].json()["errors"][0]["type"], "less_than_equal")
+        self.assertIn("stale", responses["stale"].json()["detail"])
+        self.assertIn(f"more than {MAX_BOOKINGS}", responses["oversized"].json()["detail"])
+
+    def test_contacted_bookings_are_excluded_on_the_csv_paths(self) -> None:
+        day = f"{DAYS[1]:%Y-%m-%d}"
+        content = morning_export(self.df, DAYS[1]).to_csv(index=False).encode()
+        with tempfile.TemporaryDirectory() as folder:
+            export, first, second = (Path(folder) / f"{name}.csv" for name in ("e", "1", "2"))
+            export.write_bytes(content)
+            common = ["--input", str(export), "--as-of", day, "--k", "3"]
+            common += ["--bundle", str(self.bundle.path)]
+            run_cli(*common, "--output", str(first))
+            run_cli(*common, "--output", str(second), "--exclude", str(first))
+            contacted = pd.read_csv(first, dtype={"booking_id": str})["booking_id"]
+            by_cli = pd.read_csv(second, dtype={"booking_id": str})
+        with self.client() as client:
+            response = client.post(
+                "/v1/lists/csv",
+                params={"as_of": day, "k": 3, "exclude_booking_ids": contacted.tolist()},
+                content=content,
+                headers={"content-type": "text/csv"},
+            )
+        self.assertEqual(response.status_code, 200)
+        by_api = pd.read_csv(io.StringIO(response.text), dtype={"booking_id": str})
+        for table in (by_cli, by_api):
+            self.assertFalse(table["booking_id"].isin(contacted).any())
+            self.assertEqual(table.groupby("hotel")["rank"].min().tolist(), [4, 4])
 
 
 if __name__ == "__main__":

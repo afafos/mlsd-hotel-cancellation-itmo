@@ -48,11 +48,12 @@ bundle:  ## Package the frozen model into BUNDLE after a parity check; a release
 export:  ## Morning PMS export for AS_OF (default 2017-06-01) from the public CSV into data/exports/
 	uv run python -m hotel_cancellation.exports --as-of $(AS_OF)
 
-score:  ## Score the export with the CLI: top-20 list and every candidate into data/exports/
+score:  ## Score the export with the CLI: top-20 list and every candidate into data/exports/; EXCLUDE=<CSV files> skips contacted bookings
 	uv run python -m hotel_cancellation.scoring --as-of $(AS_OF) \
 		--input data/exports/export-$(AS_OF).csv \
 		--output data/exports/list-$(AS_OF).csv \
-		--scores data/exports/scores-$(AS_OF).csv
+		--scores data/exports/scores-$(AS_OF).csv \
+		$(if $(EXCLUDE),--exclude $(EXCLUDE))
 
 serve:  ## Run the REST API at http://127.0.0.1:8000 (OpenAPI docs at /docs)
 	uv run uvicorn hotel_cancellation.api:app --host 127.0.0.1 --port 8000 --workers 2

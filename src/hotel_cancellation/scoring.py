@@ -9,6 +9,9 @@ response, and outcome fields never reach the model.
 Command line, as in section 4.1 of the design doc::
 
     python -m hotel_cancellation.scoring --input export.csv --as-of 2017-06-01 --output list.csv
+
+``--exclude`` takes CSV files with a ``booking_id`` column, such as earlier lists or the contact
+journal: those bookings stay ranked but are not listed again (BT-6).
 """
 
 import argparse
@@ -33,8 +36,22 @@ from hotel_cancellation.metrics import FloatArray
 from hotel_cancellation.models import logit, sigmoid
 
 MAX_K = 200
+MAX_BOOKINGS = 50_000
 NA_VALUES = ("", "NULL", "NA", "NaN", "nan", "null", "None")
 RISK_GROUPS = ("high", "medium", "low")
+# Upper bounds of the contract, far above the public data (nights ≤ 50, guests ≤ 55, earlier
+# bookings ≤ 72, agent and company codes ≤ 543, ADR ≤ 5 400). A larger value is an export error,
+# and an unbounded integer would overflow int64 in the features: a 500 instead of a 422.
+MAX_NIGHTS = 366
+MAX_COUNT = 1_000
+MAX_CODE = 10**9
+MAX_ADR = 100_000.0
+# The newest booking of the morning export of day s is created on s at the latest and in the
+# public data at most 2 days before s (790 mornings). An older one means a stale export or a wrong
+# as_of: the list would be silently empty or outdated, so the export is refused.
+STALE_EXPORT_DAYS = 7
+# A CSV cell starting with one of these runs as a formula in Excel or LibreOffice (CSV injection).
+FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 
 
 class InputError(ValueError):
@@ -85,23 +102,23 @@ class Booking(BaseModel):
     hotel: str
     arrival_date: date
     booking_date: date = Field(description="дата создания брони")
-    stays_in_weekend_nights: int = Field(ge=0)
-    stays_in_week_nights: int = Field(ge=0)
-    adults: int = Field(ge=0)
-    children: int | None = Field(ge=0)
-    babies: int = Field(ge=0)
+    stays_in_weekend_nights: int = Field(ge=0, le=MAX_NIGHTS)
+    stays_in_week_nights: int = Field(ge=0, le=MAX_NIGHTS)
+    adults: int = Field(ge=0, le=MAX_COUNT)
+    children: int | None = Field(ge=0, le=MAX_COUNT)
+    babies: int = Field(ge=0, le=MAX_COUNT)
     meal: str
     market_segment: str
     distribution_channel: str
     is_repeated_guest: int = Field(ge=0, le=1)
-    previous_cancellations: int = Field(ge=0)
-    previous_bookings_not_canceled: int = Field(ge=0)
+    previous_cancellations: int = Field(ge=0, le=MAX_COUNT)
+    previous_bookings_not_canceled: int = Field(ge=0, le=MAX_COUNT)
     reserved_room_type: str
     deposit_type: str
-    agent: int | None = Field(ge=0)
-    company: int | None = Field(ge=0)
+    agent: int | None = Field(ge=0, le=MAX_CODE)
+    company: int | None = Field(ge=0, le=MAX_CODE)
     customer_type: str
-    adr: float | None = Field(allow_inf_nan=False)
+    adr: float | None = Field(ge=-MAX_ADR, le=MAX_ADR, allow_inf_nan=False)
 
     @model_validator(mode="after")
     def _created_before_arrival(self) -> Self:
@@ -131,10 +148,19 @@ def validate_records(records: Iterable[Any]) -> list[Booking]:
 
 
 def read_export(source: Path | bytes) -> list[Booking]:
-    """Parse a CSV export: the header must name every contract field; empty cells are null."""
+    """Parse a CSV export: the header must name every contract field; empty cells are null.
+
+    As in the JSON request, at most ``MAX_BOOKINGS`` rows; reading stops right after the limit.
+    """
     buffer: Path | io.BytesIO = io.BytesIO(source) if isinstance(source, bytes) else source
     try:
-        table = pd.read_csv(buffer, dtype=str, keep_default_na=False, na_values=list(NA_VALUES))
+        table = pd.read_csv(
+            buffer,
+            dtype=str,
+            keep_default_na=False,
+            na_values=list(NA_VALUES),
+            nrows=MAX_BOOKINGS + 1,
+        )
     except (pd.errors.ParserError, pd.errors.EmptyDataError, UnicodeDecodeError) as error:
         msg = f"The CSV export could not be parsed: {error}"
         raise InputError(msg) from error
@@ -145,8 +171,32 @@ def read_export(source: Path | bytes) -> list[Booking]:
     if table.empty:
         msg = "The CSV export has no bookings"
         raise InputError(msg)
+    if len(table) > MAX_BOOKINGS:
+        msg = f"The CSV export has more than {MAX_BOOKINGS} bookings"
+        raise InputError(msg)
     records = table.astype(object).where(table.notna(), None).to_dict("records")
     return validate_records(records)
+
+
+def read_exclusions(paths: Sequence[Path]) -> frozenset[str]:
+    """``booking_id`` of bookings already contacted (BT-6) from CSV files with that column."""
+    ids: set[str] = set()
+    for path in paths:
+        try:
+            table = pd.read_csv(path, dtype=str, keep_default_na=False)
+        except (
+            OSError,
+            pd.errors.ParserError,
+            pd.errors.EmptyDataError,
+            UnicodeDecodeError,
+        ) as error:
+            msg = f"The exclusion file {path} could not be read: {error}"
+            raise InputError(msg) from error
+        if "booking_id" not in table.columns:
+            msg = f"The exclusion file {path} has no booking_id column"
+            raise InputError(msg)
+        ids.update(table["booking_id"].str.strip())
+    return frozenset(ids)
 
 
 def ignored_fields(bookings: Sequence[Booking]) -> tuple[list[str], list[str]]:
@@ -241,6 +291,24 @@ class Scorer:
         repeated = bookings["booking_id"][bookings["booking_id"].duplicated()]
         if not repeated.empty:
             msg = f"booking_id must be unique in an export: {repeated.head(5).tolist()} repeat"
+            raise InputError(msg)
+        self.check_freshness(bookings, params.as_of)
+
+    @staticmethod
+    def check_freshness(bookings: pd.DataFrame, as_of: date) -> None:
+        """The export must be the morning export of ``as_of``: judged by its newest booking."""
+        newest = bookings["booking_date"].max()
+        if newest > pd.Timestamp(as_of):
+            msg = (
+                f"The export has bookings created after as_of {as_of} (the newest on "
+                f"{newest:%Y-%m-%d}): it is not the morning export of as_of"
+            )
+            raise InputError(msg)
+        if newest < pd.Timestamp(as_of) - pd.Timedelta(days=STALE_EXPORT_DAYS):
+            msg = (
+                f"The export is stale: its newest booking was created on {newest:%Y-%m-%d}, "
+                f"more than {STALE_EXPORT_DAYS} days before as_of {as_of}"
+            )
             raise InputError(msg)
 
     def candidates(self, bookings: pd.DataFrame, params: ListParams) -> pd.DataFrame:
@@ -392,10 +460,24 @@ class Scorer:
         return result
 
 
+def spreadsheet_safe(table: pd.DataFrame) -> pd.DataFrame:
+    """Text cells that a spreadsheet would run as a formula get a leading apostrophe.
+
+    ``booking_id`` comes from the export as is, and Excel runs a CSV cell such as ``=1+1``;
+    the JSON response keeps values unchanged.
+    """
+    safe = table.copy()
+    for name in safe.columns:
+        if pd.api.types.infer_dtype(safe[name], skipna=True) == "string":
+            text = safe[name].astype(str)
+            safe[name] = text.mask(text.str.startswith(FORMULA_START), "'" + text)
+    return safe
+
+
 def list_table(result: ScoredLists) -> pd.DataFrame:
     """The top-K file for the administrator: one row per listed booking, reasons joined."""
     listed = result.listed
-    return pd.DataFrame(
+    table = pd.DataFrame(
         {
             "hotel": listed["hotel"],
             "rank": listed["rank"],
@@ -409,7 +491,8 @@ def list_table(result: ScoredLists) -> pd.DataFrame:
                 for booking_id in listed["booking_id"]
             ],
         }
-    ).reset_index(drop=True)
+    )
+    return spreadsheet_safe(table.reset_index(drop=True))
 
 
 def score_table(result: ScoredLists) -> pd.DataFrame:
@@ -417,7 +500,7 @@ def score_table(result: ScoredLists) -> pd.DataFrame:
     columns = ["hotel", "rank", "booking_id", "arrival_date", "days_to_arrival"]
     table = result.scores[[*columns, "probability", "risk_group", "listed"]].copy()
     table["probability"] = table["probability"].round(6)
-    return table.reset_index(drop=True)
+    return spreadsheet_safe(table.reset_index(drop=True))
 
 
 def main() -> None:
@@ -430,11 +513,24 @@ def main() -> None:
     parser.add_argument("--output", type=Path, required=True, help="top-K list per hotel, CSV")
     parser.add_argument("--scores", type=Path, help="optional table of every candidate, CSV")
     parser.add_argument("--bundle", type=Path, default=BUNDLE_DIR)
+    parser.add_argument(
+        "--exclude",
+        type=Path,
+        nargs="+",
+        default=[],
+        help="CSV files with a booking_id column: bookings already contacted (BT-6)",
+    )
     args = parser.parse_args()
     bundle = ModelBundle.load(args.bundle)
     try:
         bookings = read_export(args.input)
-        params = ListParams(args.as_of, args.k, args.horizon_days, args.min_probability)
+        params = ListParams(
+            args.as_of,
+            args.k,
+            args.horizon_days,
+            args.min_probability,
+            exclude=read_exclusions(args.exclude),
+        )
         result = Scorer(bundle).score(bookings_frame(bookings), params)
     except (InputError, ValidationError) as error:
         raise SystemExit(f"The list was not built: {error}") from error
@@ -449,6 +545,8 @@ def main() -> None:
             f"  {summary.hotel}: {summary.candidates} candidates, "
             f"expected losses {summary.expected_losses:.1f}, listed {summary.listed}"
         )
+    if params.exclude:
+        print(f"  already contacted, not listed: {result.diagnostics['excluded_by_request']}")
     if ignored:
         print(f"  ignored fields: {ignored}" + (f", forbidden: {forbidden}" if forbidden else ""))
     print(f"List written to {args.output} in {result.timings_ms['total_ms']:.0f} ms")

@@ -33,6 +33,7 @@ from hotel_cancellation.audit import MAIN_HORIZON
 from hotel_cancellation.baselines import K
 from hotel_cancellation.bundle import BUNDLE_DIR, ModelBundle
 from hotel_cancellation.scoring import (
+    MAX_BOOKINGS,
     MAX_K,
     Booking,
     InputError,
@@ -45,7 +46,6 @@ from hotel_cancellation.scoring import (
     read_export,
 )
 
-MAX_BOOKINGS = 50_000
 MAX_ERRORS = 20
 LOGGER = logging.getLogger("hotel_cancellation.api")
 
@@ -402,11 +402,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         k: Annotated[int, Query(ge=1, le=MAX_K)] = K,
         horizon_days: Annotated[int, Query(ge=1, le=MAIN_HORIZON)] = MAIN_HORIZON,
         min_probability: Annotated[float, Query(ge=0.0, le=1.0)] = 0.0,
+        exclude_booking_ids: Annotated[
+            list[str] | None,
+            Query(
+                max_length=MAX_BOOKINGS,
+                description="уже был контакт (БТ-6); параметр повторяется для каждой брони",
+            ),
+        ] = None,
         explain: bool = True,
     ) -> Response:
         """CSV export in the body (``text/csv``), the top-K list as CSV in the response."""
         content = await request.body()
-        params = ListParams(as_of, k, horizon_days, min_probability, explain=explain)
+        params = ListParams(
+            as_of,
+            k,
+            horizon_days,
+            min_probability,
+            exclude=frozenset(exclude_booking_ids or ()),
+            explain=explain,
+        )
         return await run_in_threadpool(score_csv, request, content, params)
 
     return app
