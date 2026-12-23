@@ -1,0 +1,5 @@
+scenario,p_model,p_control,ratio,design_effect,n_independent_per_arm,n_selected_per_arm,contacts_per_arm,selected_per_day_per_arm,days,weeks
+"CatBoost, valid-tune",0.15699032,0.03753333,4.18269058,1.78406469,96,160,128,19.98400000,9,2
+"CatBoost, valid-calibration",0.16274468,0.02785106,5.84339190,2.77843360,74,190,152,20.00000000,10,2
+"модель на уровне B1+t, окно tune",0.12991778,0.03753333,3.46139744,2.04139189,140,280,224,19.99200000,15,3
+стресс: офлайн hit rate модели / 2,0.07849516,0.03753333,2.09134529,2.77843360,511,34270,27416,19.98400000,1715,245

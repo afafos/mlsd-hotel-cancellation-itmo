@@ -1,0 +1,194 @@
+{
+  "source_sha256": "7c2ae42a7353905ea136e5c2287f17c92c5435826598bfbb8491c6f0c7b1fc06",
+  "code_sha256": "f018cb730c5e564294f657644d22f3c3344f3a1ff0abb92caed6f1d51fd45242",
+  "seed": 42,
+  "horizon_days": 14,
+  "k": 20,
+  "ks": [
+    10,
+    20,
+    30,
+    50
+  ],
+  "windows": {
+    "train_last_snapshot": "2016-12-17",
+    "tune": [
+      "2017-01-01",
+      "2017-02-14"
+    ],
+    "calibration": [
+      "2017-03-01",
+      "2017-04-16"
+    ]
+  },
+  "features": {
+    "catboost": [
+      "hotel",
+      "market_segment",
+      "distribution_channel",
+      "customer_type",
+      "reserved_room_type",
+      "meal",
+      "agent",
+      "company",
+      "deposit_type",
+      "adults",
+      "children",
+      "babies",
+      "stays_in_weekend_nights",
+      "stays_in_week_nights",
+      "is_repeated_guest",
+      "previous_bookings_not_canceled",
+      "previous_cancellations",
+      "adr",
+      "lead_time",
+      "days_to_arrival",
+      "days_since_booking",
+      "arrival_month",
+      "arrival_weekday",
+      "snapshot_weekday"
+    ],
+    "catboost_categorical": [
+      "hotel",
+      "market_segment",
+      "distribution_channel",
+      "customer_type",
+      "reserved_room_type",
+      "meal",
+      "agent",
+      "company",
+      "deposit_type"
+    ],
+    "b2": [
+      "hotel",
+      "market_segment",
+      "distribution_channel",
+      "customer_type",
+      "reserved_room_type",
+      "meal",
+      "agent",
+      "company",
+      "deposit_type",
+      "adults",
+      "children",
+      "babies",
+      "stays_in_weekend_nights",
+      "stays_in_week_nights",
+      "is_repeated_guest",
+      "previous_bookings_not_canceled",
+      "previous_cancellations",
+      "adr",
+      "days_to_arrival",
+      "days_since_booking",
+      "arrival_month",
+      "arrival_weekday",
+      "snapshot_weekday"
+    ],
+    "disputed": [
+      "adr",
+      "deposit_type",
+      "previous_cancellations"
+    ],
+    "forbidden": [
+      "assigned_room_type",
+      "batch",
+      "booking_changes",
+      "booking_idx",
+      "cancel_date",
+      "country",
+      "days_in_waiting_list",
+      "duplicate",
+      "is_canceled",
+      "label",
+      "required_car_parking_spaces",
+      "reservation_status",
+      "reservation_status_date",
+      "status_date",
+      "total_of_special_requests"
+    ],
+    "categorical_all": [
+      "hotel",
+      "market_segment",
+      "distribution_channel",
+      "customer_type",
+      "reserved_room_type",
+      "meal",
+      "agent",
+      "company",
+      "deposit_type"
+    ]
+  },
+  "selected_model": "CatBoost",
+  "model_choice_rule": "CatBoost if its tune gain in mean Precision@20 over B2 > 1 SE",
+  "selected": {
+    "b1_alpha": 100.0,
+    "b2_c": 0.1,
+    "catboost": {
+      "depth": 6,
+      "learning_rate": 0.1,
+      "l2_leaf_reg": 1.0
+    },
+    "catboost_iterations": 51,
+    "catboost_max_iterations": 3000,
+    "catboost_early_stopping_rounds": 200,
+    "catboost_lean_iterations": 25
+  },
+  "calibrators": {
+    "B2: логистическая регрессия": {
+      "City Hotel": {
+        "slope": 1.2942212051041981,
+        "intercept": -0.04160590146144631
+      },
+      "Resort Hotel": {
+        "slope": 1.0440290898130302,
+        "intercept": 0.10940782635281847
+      }
+    },
+    "CatBoost": {
+      "City Hotel": {
+        "slope": 1.1813974044038602,
+        "intercept": -0.1356923518310783
+      },
+      "Resort Hotel": {
+        "slope": 1.2448116529349629,
+        "intercept": 0.617930118399767
+      }
+    }
+  },
+  "frozen": {
+    "raw_valid_calibration_sha256": "95ae0a0d22cbdfd4c1f2b2017e679b10c4e03160cbb01a3d905b2ae6fabed055",
+    "files_sha256": {
+      "preprocessor.json": "0d19bc23c94d9abe8eb906d1e6cec80e3bee5537427c79f1c04f92beecf5d6f2",
+      "b2.json": "96599d054bdbf9cda319fa666df85ada1110709389b9575d14394031345a993b",
+      "calibrators.json": "6d4c4bef178d24c0d97c8c450c7ace1964e8fde95638c4f6b12a8a54eb88a33c"
+    }
+  },
+  "valid_gate": {
+    "passed": true,
+    "model": "CatBoost",
+    "lift_threshold": 3.0,
+    "reference": "B1 + дни до заезда",
+    "bootstrap": {
+      "block_days": 14,
+      "samples": 2000,
+      "seed": 42
+    },
+    "predictions_finite_in_0_1": true
+  },
+  "pilot_replay": {
+    "per_arm_per_hotel_day": 10
+  },
+  "catboost_search_seconds": 885.9710775419953,
+  "make_models_peak_memory_gb": 6.124371968,
+  "total_seconds": 1235.1565880409908,
+  "last_snapshot_day": "2017-04-16",
+  "test_period_scored": false,
+  "versions": {
+    "python": "3.12.8",
+    "catboost": "1.2.10",
+    "scikit-learn": "1.9.1",
+    "pandas": "3.0.6",
+    "numpy": "2.5.4",
+    "matplotlib": "3.11.2"
+  }
+}

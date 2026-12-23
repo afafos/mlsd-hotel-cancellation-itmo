@@ -1,0 +1,25 @@
+hotel,model,probabilities,observed_rate,mean_prediction,brier
+City Hotel,B1 + дни до заезда,raw,0.05860687,0.08875360,0.05518198
+City Hotel,B1 + дни до заезда,platt_from_tune,0.05860687,0.06382072,0.05440804
+City Hotel,B1 + дни до заезда,platt_in_window,0.05860687,0.05852252,0.05410653
+City Hotel,B2: логистическая регрессия,raw,0.05860687,0.09930835,0.05211922
+City Hotel,B2: логистическая регрессия,platt_from_tune,0.05860687,0.06067493,0.05162778
+City Hotel,B2: логистическая регрессия,platt_in_window,0.05860687,0.05859878,0.05018242
+City Hotel,CatBoost,raw,0.05860687,0.09149104,0.05192525
+City Hotel,CatBoost,platt_from_tune,0.05860687,0.06401715,0.05105239
+City Hotel,CatBoost,platt_in_window,0.05860687,0.05860719,0.05076649
+City Hotel,CatBoost без спорных полей,raw,0.05860687,0.08601182,0.05391248
+City Hotel,CatBoost без спорных полей,platt_from_tune,0.05860687,0.06239162,0.05340775
+City Hotel,CatBoost без спорных полей,platt_in_window,0.05860687,0.05861426,0.05313734
+Resort Hotel,B1 + дни до заезда,raw,0.04631841,0.04861785,0.04352999
+Resort Hotel,B1 + дни до заезда,platt_from_tune,0.04631841,0.05836522,0.04348391
+Resort Hotel,B1 + дни до заезда,platt_in_window,0.04631841,0.04630871,0.04329251
+Resort Hotel,B2: логистическая регрессия,raw,0.04631841,0.04665755,0.03845906
+Resort Hotel,B2: логистическая регрессия,platt_from_tune,0.04631841,0.05414758,0.04021730
+Resort Hotel,B2: логистическая регрессия,platt_in_window,0.04631841,0.04632153,0.03839016
+Resort Hotel,CatBoost,raw,0.04631841,0.04931392,0.03750076
+Resort Hotel,CatBoost,platt_from_tune,0.04631841,0.05789710,0.03762860
+Resort Hotel,CatBoost,platt_in_window,0.04631841,0.04634520,0.03747044
+Resort Hotel,CatBoost без спорных полей,raw,0.04631841,0.04953525,0.04355160
+Resort Hotel,CatBoost без спорных полей,platt_from_tune,0.04631841,0.06029449,0.04375713
+Resort Hotel,CatBoost без спорных полей,platt_in_window,0.04631841,0.04632216,0.04354290

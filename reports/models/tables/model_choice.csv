@@ -1,0 +1,3 @@
+model,City Hotel: precision_at_20,City Hotel: lift_at_20,City Hotel: average_precision,Resort Hotel: precision_at_20,Resort Hotel: lift_at_20,Resort Hotel: average_precision,mean_precision_at_20,mean_average_precision,selected,catboost_minus_b2_gain,catboost_minus_b2_standard_error,catboost_minus_b2_gain_low,catboost_minus_b2_gain_high
+B2: логистическая регрессия,0.19124722,2.64857474,0.11680228,0.17244617,2.64186984,0.14609264,0.18184669,0.13144746,False,0.04347077,0.01101354,0.02168827,0.06443916
+CatBoost,0.30111111,4.17007512,0.20179557,0.14952381,2.29070005,0.14003326,0.22531746,0.17091441,True,0.04347077,0.01101354,0.02168827,0.06443916

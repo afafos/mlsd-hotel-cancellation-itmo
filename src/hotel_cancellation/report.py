@@ -1,6 +1,7 @@
 """Shared helpers for aggregate report tables and figures."""
 
 from pathlib import Path
+from typing import Any
 
 import matplotlib
 
@@ -8,10 +9,11 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 from matplotlib.figure import Figure
+from matplotlib.typing import RcKeyType
 
 HOTELS = ("City Hotel", "Resort Hotel")
 COLORS = ("#2563a6", "#d17b21")
-STYLE = {
+STYLE: dict[RcKeyType, Any] = {
     "font.family": "DejaVu Sans",
     "font.size": 10,
     "axes.spines.top": False,

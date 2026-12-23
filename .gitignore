@@ -23,6 +23,7 @@ htmlcov/
 /data/
 /models/
 mlruns/
+catboost_info/
 
 # Secrets, IDE, OS
 .env
